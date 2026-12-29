@@ -115,16 +115,16 @@ uv run python main.py
 | 用途 | 地址 |
 |------|------|
 | Web 监控页面 | `http://localhost:8080` |
-| 摄像头 RTSP 流 | `rtsp://<本机IP>:8554/webcam` |
-| 视频文件 RTSP 流 | `rtsp://<本机IP>:8554/video` |
-| 真实 RTSP 代理（需启用） | `rtsp://<本机IP>:8554/proxy` |
+| 摄像头 RTSP 流 | `rtsp://<本机IP>:18554/webcam` |
+| 视频文件 RTSP 流 | `rtsp://<本机IP>:18554/video` |
+| 真实 RTSP 代理（需启用） | `rtsp://<本机IP>:18554/proxy` |
 
 > Web 页面的 RTSP URL 栏会自动显示本机真实局域网 IP（以太网/WLAN），若同时存在多个网卡则每行显示一个地址，点击即可复制。若未检测到局域网地址则回落至 `localhost`。
 
 RTSP 流可通过 VLC、PotPlayer、ffplay 等播放器打开：
 
 ```bash
-ffplay rtsp://192.168.3.168:8554/video
+ffplay rtsp://localhost:18554/video
 ```
 
 ---
@@ -180,7 +180,7 @@ ffplay rtsp://192.168.3.168:8554/video
 
 ```yaml
 server:
-  rtsp_port: 8554          # MediaMTX RTSP 监听端口
+  rtsp_port: 18554         # MediaMTX RTSP 监听端口
   web_port: 8080           # Web 监控页面端口
   host: "0.0.0.0"          # Web 服务绑定地址（保持 0.0.0.0 以允许局域网访问）
   # IP 白名单：空列表 = 允许所有来源访问
@@ -231,7 +231,7 @@ encoding:
 
 1. 先用探针脚本验证网络可达性：
    ```bash
-   uv run python test_rtsp_probe.py rtsp://admin:password@192.168.1.100:554
+   uv run python tools/test_rtsp_probe.py rtsp://camera.example:554/stream
    ```
 2. 测试通过后将 `rtsp_proxy.enabled` 改为 `true` 并填写正确的 `source_url`，重启服务即可。
 
@@ -245,175 +245,11 @@ encoding:
 
 ## REST API
 
-### 摄像头
-
-| 方法 | 路径 | 说明 |
-|------|------|------|
-| `POST` | `/api/webcam/enable` | 启用摄像头 RTSP 推流 |
-| `POST` | `/api/webcam/disable` | 禁用摄像头 RTSP 推流 |
-| `GET` | `/api/webcam/effects` | 获取摄像头效果配置 |
-| `POST` | `/api/webcam/effects` | 更新摄像头效果配置（body: 效果字段 JSON） |
-
-### 视频文件
-
-| 方法 | 路径 | 说明 |
-|------|------|------|
-| `POST` | `/api/video/play` | 播放 |
-| `POST` | `/api/video/pause` | 暂停 |
-| `POST` | `/api/video/seek?seconds=N` | 跳转到第 N 秒 |
-| `POST` | `/api/video/forward?seconds=3` | 前进 N 秒（默认 3） |
-| `POST` | `/api/video/backward?seconds=3` | 后退 N 秒（默认 3） |
-| `POST` | `/api/video/load` | 切换视频，body: `{"path": "filename.mp4"}` |
-| `POST` | `/api/video/speed` | 设置速度，body: `{"value": 1.5}` 或 `{"delta": 0.1}` |
-| `POST` | `/api/video/loop` | 设置循环模式，body: `{"mode": "none"\|"single"\|"playlist"}` |
-| `POST` | `/api/video/streaming/enable` | 开启视频 RTSP 推流 |
-| `POST` | `/api/video/streaming/disable` | 关闭视频 RTSP 推流（保留 Web 预览） |
-| `GET` | `/api/video/effects` | 获取视频效果配置 |
-| `POST` | `/api/video/effects` | 更新视频效果配置 |
-
-### 真实 RTSP 代理（`rtsp_proxy.enabled: true` 时可用）
-
-| 方法 | 路径 | 说明 |
-|------|------|------|
-| `POST` | `/api/proxy/streaming/enable` | 开启代理 RTSP 推流 |
-| `POST` | `/api/proxy/streaming/disable` | 关闭代理 RTSP 推流 |
-| `POST` | `/api/proxy/reconnect` | 立即触发重连源摄像头 |
-| `GET` | `/api/proxy/effects` | 获取代理效果配置 |
-| `POST` | `/api/proxy/effects` | 更新代理效果配置 |
-
-### 状态与列表
-
-| 方法 | 路径 | 说明 |
-|------|------|------|
-| `GET` | `/api/status` | 完整状态 JSON（摄像头、视频、代理、效果、视频列表） |
-| `GET` | `/api/videos` | 获取可用视频文件列表 |
-
-### 效果配置字段（`/api/{webcam\|video}/effects` POST body）
-
-```json
-{
-  "all_enabled": false,
-  "preview_enabled": false,
-  "black_screen": false,
-  "noise_enabled": false,
-  "noise_gaussian_sigma": 20.0,
-  "noise_sp_prob": 0.03,
-  "blur_enabled": false,
-  "blur_type": "gaussian",
-  "blur_kernel": 7,
-  "blur_motion_angle": 0.0,
-  "blur_motion_length": 15,
-  "occlusion_enabled": false,
-  "occlusion_count": 3,
-  "occlusion_max_size": 80,
-  "occlusion_colors": ["black"],
-  "occlusion_refresh_sec": 2.0,
-  "brightness_enabled": false,
-  "brightness_value": 0,
-  "contrast_enabled": false,
-  "contrast_value": 1.0,
-  "color_enabled": false,
-  "color_hue_shift": 0.0,
-  "color_saturation": 1.0,
-  "color_temperature": 0.0,
-  "color_brightness_bias": 0.5,
-  "color_invert": false,
-  "mosaic_enabled": false,
-  "mosaic_block_size": 16,
-  "mosaic_blur_radius": 0,
-  "overlay_enabled": false,
-  "overlay_r": 0,
-  "overlay_g": 0,
-  "overlay_b": 0,
-  "overlay_opacity": 0.5,
-  "flip_h": false
-}
-```
-
-> **说明**：亮度（`brightness_enabled`）和对比度（`contrast_enabled`）在 Web UI 中合并为一个开关（两个字段同时切换）；API 仍可独立控制。
-> `flip_h` 独立于干扰总开关，始终影响预览和 RTSP 画面；摄像头默认开启。
-
----
+路由、请求字段、响应及访问控制见 [HTTP API 与 RTSP 访问](project-docs/04-api.md)。
 
 ## 关键技术与架构
 
-### 整体架构
-
-```
-main.py
-├── MediaMTXManager     — 下载、生成配置、启动/停止 MediaMTX 进程
-├── WebcamStreamer       — 摄像头帧采集 + 效果处理 + RTSP 推流 + MJPEG 预览
-├── VideoStreamer        — 视频文件解码 + 播放控制 + 效果处理 + RTSP 推流 + MJPEG 预览
-├── RtspProxyStreamer    — 拉取真实 RTSP 源 + 效果处理 + RTSP 转发 + MJPEG 预览（可选）
-└── FastAPI (web_server)
-    ├── GET  /                  — Web 监控页面（Jinja2 模板）
-    ├── GET  /stream/webcam     — 摄像头 MJPEG 流（HTTP multipart）
-    ├── GET  /stream/video      — 视频 MJPEG 流（HTTP multipart）
-    ├── GET  /stream/proxy      — 代理 MJPEG 流（仅 enabled 时注册）
-    └── POST /api/...           — 控制 API
-```
-
-### FFmpeg 管道推流
-
-每路画面通过 **rawvideo pipe → FFmpeg → MediaMTX RTSP** 的管道推流：
-
-```
-OpenCV 解帧
-  → NumPy 效果处理
-    → 原始 BGR 帧写入 FFmpeg stdin（异步队列，非阻塞）
-      → FFmpeg 编码（H.264）→ MediaMTX RTSP 服务器
-```
-
-**关键参数**：
-- `-g 15`：每 15 帧一个关键帧（约 0.5s），减少 RTSP 客户端缓冲延迟
-- `-preset ultrafast`：最低编码延迟
-- `writeQueueSize: 2048`：MediaMTX 内部队列，缓解 CV 处理抖动
-
-### 异步 FFmpeg 写入队列（防卡顿）
-
-当 MediaMTX 背压时，`proc.stdin.write()` 会阻塞整个帧处理线程，导致 2-3 秒画面冻结。解决方案：
-
-```
-帧处理线程
-  → queue.put_nowait(frame_bytes)   ← 满则丢帧，永不阻塞
-    ↓
-  写入线程（_writer_loop）
-    → proc.stdin.write(data)        ← 阻塞在这里，不影响帧处理
-```
-
-### 无缝视频切换
-
-播放列表切换或手动换片时，**保持同一 FFmpeg 进程存活**，仅向写入队列填充 3 帧黑帧过渡，RTSP 客户端（VLC、PotPlayer 等）不会断开重连。
-
-### MJPEG 预览管道
-
-```
-帧处理线程
-  → ThreadPoolExecutor (2 workers)
-    → letterbox 缩放至 640×360
-      → JPEG 编码（quality=60）
-        → queue.put（满则丢旧帧，保持最新）
-          ↑
-FastAPI /stream/* 每帧从队列取最新 JPEG 推送给浏览器
-```
-
-### 效果处理器（EffectProcessor）
-
-- **线程安全**：每帧 apply() 先复制 config 快照，再处理，锁粒度最小
-- **Config Generation**：每次配置变更递增 generation 计数器；帧处理线程检测到变更时清空预览队列，避免旧效果帧残留
-- **状态保存/恢复**：关闭主开关时保存当前配置，重新开启时自动恢复
-
-### 依赖版本管理
-
-- `pyproject.toml` 使用 `>=` 声明最低兼容版本
-- `uv.lock` 记录精确版本快照并提交到 git；`uv sync` 总从 lock 文件安装，保证团队和 CI 环境一致
-- `uv.lock` 支持 platform markers，同一 lock 文件在 Windows/Linux 上自动安装对应平台的 wheel
-
-### IP 访问控制
-
-- **Web UI**：FastAPI middleware，非白名单 IP 返回 403（`host: "0.0.0.0"` 绑定所有网卡，访问控制由中间件负责）
-- **RTSP**：MediaMTX 配置的 `publishIPs`（仅 localhost）和 `readIPs`（白名单），分别限制推流端和观看端
-- `allowed_ips: []` 为空时完全开放，不注册中间件
+模块职责、推流和预览链路见[架构](project-docs/02-architecture.md)。贡献指南见 [AGENTS.md](AGENTS.md)，开发与运行文档见[项目文档](project-docs/)。
 
 ---
 
