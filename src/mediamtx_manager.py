@@ -4,6 +4,7 @@ import logging
 import platform
 import subprocess
 import sys
+import threading
 import time
 import zipfile
 from pathlib import Path
@@ -27,6 +28,13 @@ _PLATFORM_MAP = {
     ("windows", "AMD64"): "windows_amd64",
     ("windows", "x86"): "windows_386",
 }
+
+
+def _log_output(proc: subprocess.Popen[str]) -> None:
+    if proc.stdout is not None:
+        with proc.stdout as output:
+            for line in output:
+                logger.warning("[MediaMTX] %s", line.rstrip())
 
 
 def _get_platform_tag() -> str:
@@ -175,7 +183,7 @@ def _build_mediamtx_config(cfg: dict[str, Any]) -> str:
 class MediaMTXManager:
     def __init__(self, cfg: dict[str, Any]):
         self._cfg = cfg
-        self._proc: subprocess.Popen | None = None
+        self._proc: subprocess.Popen[str] | None = None
         self._config_file: Path | None = None
 
     def start(self) -> None:
@@ -189,17 +197,25 @@ class MediaMTXManager:
 
         cmd = [str(bin_path), str(self._config_file)]
         logger.info("Starting MediaMTX: %s", " ".join(cmd))
-        self._proc = subprocess.Popen(
+        proc = subprocess.Popen(
             cmd,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            encoding="utf-8",
+            errors="replace",
         )
+        self._proc = proc
+        output_thread = threading.Thread(
+            target=_log_output, args=(proc,), daemon=True, name="mediamtx-log",
+        )
+        output_thread.start()
         time.sleep(1.0)
-        if self._proc.poll() is not None:
-            raise RuntimeError("MediaMTX exited immediately after start")
+        if proc.poll() is not None:
+            output_thread.join(timeout=1)
+            raise RuntimeError(f"MediaMTX exited during startup (code {proc.returncode})")
         logger.info(
             "MediaMTX running (PID %d), RTSP on :%d",
-            self._proc.pid,
+            proc.pid,
             self._cfg["server"]["rtsp_port"],
         )
 

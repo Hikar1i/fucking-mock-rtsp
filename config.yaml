@@ -1,5 +1,5 @@
 server:
-  rtsp_port: 8554
+  rtsp_port: 18554
   web_port: 8080
   host: "0.0.0.0"
   # IP 白名单（适用于网页界面和 RTSP）：留空表示允许所有来源；填写 IP 可限制访问。
