@@ -92,7 +92,8 @@ def main() -> None:
         mtx.start()
     except Exception as exc:
         logger.error("MediaMTX failed to start: %s", exc)
-        logger.error("RTSP push will not work until MediaMTX is available.")
+        mtx.stop()
+        raise SystemExit(1) from None
 
     logger.info("Starting video streamer (auto-play)...")
     video.start()
